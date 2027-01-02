@@ -65,9 +65,14 @@ static bool szxPage(struct Szx* s, const uint8_t* b, size_t length) {
 		if (held > SZX_PACKED_MOST) {
 			return false;
 		}
-		uLongf out = 0x4000;
-		uLong in = (uLong) held;
-		if (uncompress2(s->ram[b[2]], &out, b + 3, &in) != Z_OK || out != 0x4000 || in != held) {
+		// (not uncompress2, which Android has only from version 9)
+		z_stream z = { .next_in = (Bytef*) (uintptr_t) (b + 3), .avail_in = (uInt) held, .next_out = s->ram[b[2]], .avail_out = 0x4000 };
+		if (inflateInit(&z) != Z_OK) {
+			return false;
+		}
+		bool const whole = inflate(&z, Z_FINISH) == Z_STREAM_END && !z.avail_in && !z.avail_out;
+		inflateEnd(&z);
+		if (!whole) {
 			return false;
 		}
 	}
